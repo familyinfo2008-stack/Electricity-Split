@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Split a shared electricity bill fairly by each room's units.">
+<meta name="theme-color" content="#dfeaf3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23006edb'/%3E%3Cpath d='M18 4 7 18h8l-1 10 11-15h-8z' fill='white'/%3E%3C/svg%3E">
+<title>PowerSplit – Electricity Bill Splitter</title>
+<style>
+:root{--text:#1d1d1f;--sub:#3f4650;--bg:#dfeaf3;--edge:rgba(255,255,255,.95);--line:rgba(0,0,0,.09);--field:rgba(255,255,255,.52);--accent:#005fbf;--green:#116b2c;--warn:#854200;color-scheme:light}
+[data-theme="dark"]{--text:#f5f5f7;--sub:#c3c7ce;--bg:#05080d;--edge:rgba(255,255,255,.36);--line:rgba(255,255,255,.12);--field:rgba(255,255,255,.09);--accent:#5ab6ff;--green:#30d158;--warn:#ffb04d;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.35;min-height:100vh;padding:20px 16px 40px;-webkit-font-smoothing:antialiased}
+/* static background: nothing animates or blurs live, so scrolling stays light */
+.backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 0% 0%,rgba(10,132,255,.7),transparent 45%),radial-gradient(circle at 100% 30%,rgba(0,199,170,.6),transparent 42%),radial-gradient(circle at 0% 75%,rgba(255,170,0,.55),transparent 42%),radial-gradient(circle at 100% 100%,rgba(255,90,60,.4),transparent 40%)}
+[data-theme="dark"] .backdrop{opacity:.55}
+main{max-width:620px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;padding:4px 2px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+h1{font-size:30px;letter-spacing:-.03em}
+header p{color:var(--sub);font-size:14px}
+h2{font-size:18px;font-weight:650;margin-bottom:14px;letter-spacing:-.01em}
+.glass{position:relative;border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,255,255,.36) 45%,rgba(255,255,255,.54));box-shadow:0 8px 24px rgba(15,50,90,.12),inset 0 1px 1px var(--edge)}
+[data-theme="dark"] .glass{background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(25,30,40,.6) 45%,rgba(255,255,255,.07));box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px 1px rgba(255,255,255,.2)}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:linear-gradient(140deg,var(--edge),rgba(255,255,255,.08) 28%,rgba(255,255,255,.03) 65%,var(--edge));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.card{padding:22px;margin-bottom:18px}
+.logo{width:52px;height:52px;border-radius:18px;display:grid;place-items:center;color:var(--accent);flex:none}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
+input{width:100%;min-width:0;min-height:50px;font:inherit;font-size:17px;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:18px;padding:12px 14px;outline:none;font-variant-numeric:tabular-nums;box-shadow:inset 0 2px 6px rgba(0,20,40,.08)}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,122,255,.28)}
+input[type="date"]{display:block;-webkit-appearance:none;appearance:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.date{margin-top:12px}
+.room{display:grid;grid-template-columns:1.2fr 1fr 44px;gap:8px;margin-bottom:10px;align-items:center}
+button{font:inherit;cursor:pointer;color:var(--text);touch-action:manipulation}
+.btn,.remove{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--field);border:1px solid var(--line);box-shadow:inset 0 1px 1px var(--edge),0 4px 12px rgba(0,25,55,.12);transition:transform .12s}
+.btn{min-height:46px;padding:11px 18px;border-radius:99px;font-weight:600;color:var(--accent)}
+.remove{width:44px;height:44px;border-radius:50%}
+.btn:active,.remove:active{transform:scale(.96)}
+.primary{background:linear-gradient(180deg,#0877e6,#005bbd);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.theme{width:72px;height:40px;border:0;border-radius:99px;flex:none}
+.theme span{position:absolute;top:4px;left:4px;width:34px;height:32px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(0,0,0,.22);transition:transform .2s ease}
+[data-theme="dark"] .theme span{transform:translateX(30px);background:rgba(255,255,255,.2)}
+.moon,[data-theme="dark"] .sun{display:none}[data-theme="dark"] .moon{display:block}
+.hero{text-align:center}
+.hero small{color:var(--sub);overflow-wrap:anywhere}
+.hero strong{display:block;font-size:48px;font-weight:750;letter-spacing:-.03em;margin:4px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#results{display:grid;gap:10px}
+#results+.actions{margin-top:16px}
+.result{border:1px solid var(--line);border-radius:22px;padding:15px 16px;background:var(--field);box-shadow:inset 0 1px 1px var(--edge)}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 12px;align-items:center}
+.row>div{min-width:0}
+.row b{overflow-wrap:anywhere}
+.pay{font-size:24px;font-weight:700;margin-left:auto;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--sub);margin-top:3px}
+.bar{height:8px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden}
+.bar div{height:100%;border-radius:9px}
+.msg{font-size:14px;margin-top:10px;color:var(--warn)}
+.msg:empty{display:none}
+.ok{color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 2px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+@media(max-width:420px){.card{padding:17px}.logo{width:44px;height:44px;border-radius:15px}.brand{gap:9px}h1{font-size:23px}header p{font-size:12px}.hero strong{font-size:40px}table{font-size:13px}}
+@media(max-width:340px){body{padding-left:10px;padding-right:10px}.logo{display:none}.two{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#report{display:none}
+@page{size:A4;margin:14mm}
+@media print{
+html,body{background:#fff!important;color:#000!important;min-height:0;padding:0;margin:0}
+main,.backdrop{display:none!important}
+#report{display:block;color:#000;font-size:12px}
+#report h1{font-size:22px;margin-bottom:10px}
+#report h2{font-size:15px;margin:18px 0 6px}
+#report p{margin:3px 0}
+#report table{font-size:12px}
+#report th,#report td{border:1px solid #999;padding:6px 8px}
+#report tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<noscript><p style="padding:16px">Please turn on JavaScript to use this calculator.</p></noscript>
+<main>
+  <header>
+    <div class="brand"><span class="logo glass"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><div><h1>PowerSplit</h1><p>Fair electricity bill sharing</p></div></div>
+    <button class="theme glass" id="theme" type="button" aria-label="Switch dark or light theme"><span><svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.600 17.600 19 19M5 19l1.4-1.400M17.600 6.400 19 5"/></svg><svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg></span></button>
+  </header>
+
+  <section class="glass card">
+    <h2>Bill details</h2>
+    <div class="two">
+      <div><label for="bill">Total bill (₹)</label><input id="bill" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div><label for="units">Total units on bill</label><input id="units" type="number" min="0" step="0.1" inputmode="decimal"></div>
+    </div>
+    <div class="date"><label for="date">Bill date</label><input id="date" type="date"></div>
+  </section>
+
+  <section class="glass card">
+    <h2>Room units</h2>
+    <div id="rooms"></div>
+    <div class="actions">
+      <button class="btn" id="add" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add room</button>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div>
+  </section>
+
+  <section class="glass card hero" aria-live="polite">
+    <small>Cost per unit</small>
+    <strong id="rate">–</strong>
+    <small id="summary"></small>
+    <p class="msg" id="warning"></p>
+  </section>
+
+  <section class="glass card">
+    <h2>Each room pays</h2>
+    <div id="results"></div>
+    <div class="actions">
+      <button class="btn primary" id="pdf" type="button">Download PDF</button>
+      <button class="btn" id="copy" type="button">Copy summary</button>
+      <button class="btn" id="print" type="button">Print</button>
+    </div>
+    <p class="msg ok" id="status" role="status"></p>
+  </section>
+
+  <section class="glass card">
+    <h2>Tariff check</h2>
+    <table><thead><tr><th>Units</th><th>Rate</th><th>Amount</th></tr></thead><tbody id="slabs"></tbody></table>
+    <p class="msg" id="check"></p>
+    <p class="meta">Uses the rates from your tariff image. Other charges or later tariff changes are not included.</p>
+  </section>
+</main>
+<div id="report"></div>
+
+<script>
+const today = () => {const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const showDate = v => v ? v.split("-").reverse().join("-") : "Not set";
+const defaults = () => ({date:today(), bill:"24888", units:"2560", rooms:[
+  {name:"Room 1",units:"576.5"},{name:"Room 2",units:"810.5"},
+  {name:"Room 3",units:"526.5"},{name:"Room 4",units:"646.5"}]});
+const colors = ["#0a84ff","#30b94d","#ff9500","#00a7b5","#ff453a","#d9a400"];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+};
+let state = defaults(), summaryText = "", report = null;
+const text = v => typeof v==="string" || typeof v==="number" ? String(v) : "";
+try{
+  const saved=JSON.parse(store.get("powersplit"));
+  if(saved && Array.isArray(saved.rooms)){
+    const rooms=saved.rooms.filter(r=>r&&typeof r==="object").slice(0,50).map(r=>({name:text(r.name),units:text(r.units)}));
+    if(rooms.length) state={date:typeof saved.date==="string"?saved.date:today(),bill:text(saved.bill),units:text(saved.units),rooms};
+  }
+}catch(e){}
+const LIMIT = 1e8;
+const num = v => {const n=Number(v);return Number.isFinite(n)&&n>0?Math.min(n,LIMIT):0};
+const outOfRange = v => {const n=Number(v);return !(n>=0&&n<=LIMIT)};
+const money = (v,d=2) => "₹"+v.toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt = v => (Math.round(v*100)/100).toLocaleString("en-IN");
+function el(tag, cls, text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+
+/* Largest-remainder rounding: rounded amounts always add up to the exact bill */
+function split(bill, units){
+  const total = units.reduce((a,b)=>a+b,0);
+  if(!total) return {exact:units.map(()=>0), pay:units.map(()=>0), decimals:0};
+  const paise = Math.round(bill*100);
+  const decimals = paise%100 ? 2 : 0;
+  const scale = decimals ? 100 : 1;
+  const target = Math.round(paise/100*scale);
+  const raw = units.map(u=>target*u/total);
+  const out = raw.map(r=>Math.floor(r+1e-9));
+  let left = target-out.reduce((a,b)=>a+b,0);
+  raw.map((r,i)=>[r-out[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){out[i]++;left--}});
+  return {exact:units.map(u=>paise/100*u/total), pay:out.map(v=>v/scale), decimals};
+}
+
+function tariff(units){
+  const slabs = units<=500
+    ? [[200,0],[400,4.70],[500,6.30]]
+    : [[100,0],[400,4.70],[500,6.30],[600,8.40],[800,9.45],[1000,10.50],[Infinity,11.55]];
+  let prev=0; const rows=[];
+  for(const [end,rate] of slabs){
+    const used=Math.max(0,Math.min(units,end)-prev);
+    if(used>0) rows.push({from:prev,to:prev+used,used,rate,amount:used*rate});
+    prev=end;
+  }
+  return rows;
+}
+
+function drawRooms(){
+  $("rooms").replaceChildren(...state.rooms.map((r,i)=>{
+    const row=el("div","room");
+    const name=el("input");name.value=r.name;name.maxLength=30;name.setAttribute("aria-label","Room name "+(i+1));
+    name.oninput=()=>{r.name=name.value;calculate()};
+    const u=el("input");u.type="number";u.min="0";u.step="0.1";u.inputMode="decimal";u.value=r.units;u.placeholder="Units";
+    u.setAttribute("aria-label","Units for room "+(i+1));
+    u.oninput=()=>{r.units=u.value;calculate()};
+    const x=el("button","remove");x.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';x.type="button";x.setAttribute("aria-label","Remove room "+(i+1));
+    x.disabled=state.rooms.length===1;
+    x.onclick=()=>{if(state.rooms.length>1){state.rooms.splice(i,1);drawRooms();calculate()}};
+    row.append(name,u,x);return row;
+  }));
+}
+
+function calculate(){
+  const bill=num(state.bill), billUnits=num(state.units);
+  const units=state.rooms.map(r=>num(r.units));
+  const sum=units.reduce((a,b)=>a+b,0);
+  const res=split(bill,units);
+  $("summary").textContent=`${money(bill)} ÷ ${fmt(sum)} room units`;
+  const diff=billUnits-sum;
+  const valid=bill>0&&sum>0;
+  let warn="";
+  if(!bill) warn="Enter the total bill amount.";
+  else if(!sum) warn="Enter room units to calculate.";
+  else if(Math.abs(diff)>0.001) warn=`Room units (${fmt(sum)}) differ from bill units (${fmt(billUnits)}) by ${fmt(Math.abs(diff))}. The full bill is shared in proportion to room units.`;
+  if([state.bill,state.units,...state.rooms.map(r=>r.units)].some(outOfRange)) warn="Negative values count as zero and very large values are capped. "+warn;
+  $("warning").textContent=warn;
+  $("rate").textContent=valid?money(bill/sum,4):"–";
+
+  $("results").replaceChildren(...state.rooms.map((r,i)=>{
+    const share=sum?units[i]/sum*100:0;
+    const box=el("div","result"), top=el("div","row"), left=el("div");
+    left.append(el("b","",r.name||"Room "+(i+1)),el("div","meta",`${fmt(units[i])} units · ${share.toFixed(2)}%`),el("div","meta","Exact: "+money(res.exact[i])));
+    top.append(left,el("span","pay",valid?money(res.pay[i],res.decimals):"–"));
+    const bar=el("div","bar"), fill=el("div");fill.style.width=share+"%";fill.style.background=colors[i%colors.length];
+    bar.append(fill);box.append(top,bar);return box;
+  }));
+
+  summaryText=`Electricity bill: ${money(bill)}\nBill date: ${showDate(state.date)}\n`+state.rooms.map((r,i)=>`${r.name||"Room "+(i+1)}: ${fmt(units[i])} units = ${money(res.pay[i],res.decimals)}`).join("\n");
+  $("copy").disabled=$("pdf").disabled=$("print").disabled=!valid;
+
+  const rows=tariff(billUnits);
+  $("slabs").replaceChildren(...rows.map(s=>{
+    const tr=el("tr");
+    const start=s.from===0?1:s.from+1;
+    const label=s.to<start?`Above ${fmt(s.from)} to ${fmt(s.to)}`:`${fmt(start)}–${fmt(s.to)}`;
+    tr.append(el("td","",label),el("td","",s.rate?money(s.rate):"Free"),el("td","",money(s.amount)));
+    return tr;
+  }));
+  const est=rows.reduce((a,s)=>a+s.amount,0), gap=bill-est;
+  const ready=bill>0&&billUnits>0, match=ready&&Math.abs(gap)<1;
+  $("check").className="msg"+(match?" ok":"");
+  $("check").textContent=!ready?"Enter the bill amount and units to compare.":match?`Tariff total ${money(est)} matches your bill.`:`Tariff total is ${money(est)}. Your bill is ${money(Math.abs(gap))} ${gap>0?"higher":"lower"}.`;
+  $("status").textContent="";
+  buildReport(bill,billUnits,sum,units,res,rows,warn);
+  store.set("powersplit",JSON.stringify(state));
+}
+
+function table(head,body){
+  const t=el("table"),h=el("thead"),b=el("tbody");
+  const line=(cells,tag)=>{const tr=el("tr");cells.forEach(c=>tr.append(el(tag,"",c)));return tr};
+  h.append(line(head,"th"));body.forEach(r=>b.append(line(r,"td")));t.append(h,b);return t;
+}
+function buildReport(bill,billUnits,sum,units,res,rows,warn){
+  const total=res.pay.reduce((a,b)=>a+b,0);
+  report={
+    info:["Bill date: "+showDate(state.date),"Total bill: "+money(bill),"Units on bill: "+fmt(billUnits)+"   |   Room units: "+fmt(sum),"Cost per unit: "+(sum?money(bill/sum,4):"-")],
+    warn,
+    rooms:state.rooms.map((r,i)=>[r.name||"Room "+(i+1),fmt(units[i]),money(res.exact[i]),money(res.pay[i],res.decimals)]).concat([["Total",fmt(sum),money(bill),money(total,res.decimals)]]),
+    slabs:rows.map((s,i)=>[...$("slabs").rows[i].cells].map(c=>c.textContent)),
+    check:$("check").textContent
+  };
+  $("report").replaceChildren(
+    el("h1","","Electricity Bill Split"),...report.info.map(t=>el("p","",t)),el("p","",warn),
+    el("h2","","Room-wise payment"),table(["Room","Units","Exact share","To pay"],report.rooms),
+    el("h2","","Tariff check"),table(["Units","Rate","Amount"],report.slabs),el("p","",report.check)
+  );
+}
+
+/* PDF download without any library: draw A4 pages on canvas, then wrap them as a PDF */
+function drawPages(){
+  const W=1240,H=1754,M=90,pages=[];let c,y;
+  const font=(size,bold)=>c.font=`${bold?"700":"400"} ${size}px -apple-system,"Segoe UI",Roboto,Arial,sans-serif`;
+  const page=()=>{const cv=document.createElement("canvas");cv.width=W;cv.height=H;pages.push(cv);c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);c.fillStyle="#000";c.strokeStyle="#999";c.textBaseline="middle";y=M};
+  const room=h=>{if(y+h>H-M)page()};
+  const line=(t,size,bold)=>{
+    font(size,bold);let part="";const out=[];
+    for(const word of String(t).split(" ")){const next=part?part+" "+word:word;if(c.measureText(next).width>W-2*M&&part){out.push(part);part=word}else part=next}
+    out.push(part);
+    out.forEach(o=>{room(size*1.6);font(size,bold);c.textAlign="left";c.fillText(o,M,y+size*.8,W-2*M);y+=size*1.6});
+  };
+  const grid=(head,body,widths)=>{
+    const row=(cells,bold)=>{let x=M;cells.forEach((t,i)=>{const w=(W-2*M)*widths[i];c.strokeRect(x,y,w,52);font(23,bold);c.textAlign=i?"right":"left";c.fillText(t,i?x+w-14:x+14,y+27,w-28);x+=w});y+=52};
+    room(104);row(head,true);
+    body.forEach(r=>{if(y+52>H-M){page();row(head,true)}row(r,false)});
+  };
+  page();line("Electricity Bill Split",46,true);y+=10;
+  report.info.forEach(t=>line(t,25));if(report.warn)line(report.warn,22);
+  y+=28;room(170);line("Room-wise payment",30,true);grid(["Room","Units","Exact share","To pay"],report.rooms,[.34,.18,.25,.23]);
+  if(report.slabs.length){y+=28;room(170);line("Tariff check",30,true);grid(["Units","Rate","Amount"],report.slabs,[.46,.22,.32])}
+  y+=14;line(report.check,23);
+  return pages;
+}
+function makePdf(pages){
+  const parts=[],offsets=[];let size=0;
+  const push=d=>{const b=typeof d==="string"?new TextEncoder().encode(d):d;parts.push(b);size+=b.length};
+  const obj=(id,body,stream)=>{offsets[id]=size;push(`${id} 0 obj\n${body}\n`);if(stream){push("stream\n");push(stream);push("\nendstream\n")}push("endobj\n")};
+  push("%PDF-1.4\n");
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((p,i)=>(3+i*3)+" 0 R").join(" ")}] >>`);
+  pages.forEach((cv,i)=>{
+    const id=3+i*3;
+    const jpg=Uint8Array.from(atob(cv.toDataURL("image/jpeg",.92).split(",")[1]),ch=>ch.charCodeAt(0));
+    const draw="q 595 0 0 842 0 0 cm /Im0 Do Q";
+    obj(id,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${id+2} 0 R >> >> /Contents ${id+1} 0 R >>`);
+    obj(id+1,`<< /Length ${draw.length} >>`,draw);
+    obj(id+2,`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`,jpg);
+  });
+  const count=3+pages.length*3, start=size;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for(let id=1;id<count;id++)push(String(offsets[id]).padStart(10,"0")+" 00000 n \n");
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:"application/pdf"});
+}
+function downloadPdf(){
+  try{
+    const url=URL.createObjectURL(makePdf(drawPages())), a=el("a");
+    a.href=url;a.download=`electricity-bill-${state.date||"split"}.pdf`;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    $("status").textContent="PDF created. Check your downloads.";
+  }catch(e){$("status").textContent="Could not create the PDF. Please use Print instead."}
+}
+function setTheme(t){
+  document.documentElement.dataset.theme=t;
+  $("theme").setAttribute("aria-pressed",t==="dark");
+  document.querySelector('meta[name="theme-color"]').content=t==="dark"?"#05080d":"#dfeaf3";
+}
+function fillInputs(){$("date").value=state.date;$("bill").value=state.bill;$("units").value=state.units;drawRooms();calculate()}
+
+$("date").oninput=e=>{state.date=e.target.value;calculate()};
+$("bill").oninput=e=>{state.bill=e.target.value;calculate()};
+$("units").oninput=e=>{state.units=e.target.value;calculate()};
+$("add").onclick=()=>{
+  if(state.rooms.length>=50)return;
+  let n=state.rooms.length+1;while(state.rooms.some(r=>r.name==="Room "+n))n++;
+  state.rooms.push({name:"Room "+n,units:""});drawRooms();calculate();
+};
+$("reset").onclick=()=>{if(confirm("Reset to the starting figures? Your current entries will be replaced.")){state=defaults();fillInputs()}};
+$("pdf").onclick=downloadPdf;
+$("print").onclick=()=>window.print();
+$("theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";setTheme(t);store.set("powersplit-theme",t)};
+$("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(summaryText);$("status").textContent="Summary copied"}
+  catch(e){window.prompt("Copy this summary:",summaryText)}
+};
+setTheme(store.get("powersplit-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+fillInputs();
+</script>
+</body>
+</html>
